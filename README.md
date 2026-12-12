@@ -1,16 +1,16 @@
 # Estado de Althia
 
-Vigilancia externa cada 5 minutos (GitHub Actions). Hora de Santo Domingo. Última revisión: 2026-12-12 17:03.
+Vigilancia externa cada 5 minutos (GitHub Actions). Hora de Santo Domingo. Última revisión: 2026-12-12 18:03.
 
 | Servicio | Estado | Último tiempo de respuesta |
 |---|---|---|
-| Web (althiaedu.com) | 🟢 funciona | 419 ms |
-| App: servidor de producción | 🟢 funciona | 206 ms |
-| App: pantalla de entrada | 🟢 funciona | 262 ms |
-| althia-edu.com (redirige) | 🟢 funciona | 408 ms |
-| Panel del dueño | 🟢 funciona | 432 ms |
-| Revisión programada del panel | 🟢 funciona | 451 ms |
-| Vigilante de cada minuto (Cloudflare) | 🟢 funciona | 341 ms |
+| Web (althiaedu.com) | 🟢 funciona | 263 ms |
+| App: servidor de producción | 🟢 funciona | 168 ms |
+| App: pantalla de entrada | 🟢 funciona | 213 ms |
+| althia-edu.com (redirige) | 🟢 funciona | 2507 ms |
+| Panel del dueño | 🟢 funciona | 2502 ms |
+| Revisión programada del panel | 🟢 funciona | 2509 ms |
+| Vigilante de cada minuto (Cloudflare) | 🟢 funciona | 2449 ms |
 
 | Certificado | Vence | Estado |
 |---|---|---|
