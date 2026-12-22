@@ -20,7 +20,8 @@ export function sitiosDe(urlPanel = '') {
     { id: 'web', nombre: 'Web (althiaedu.com)', url: 'https://althiaedu.com/', contiene: 'Althia' },
     { id: 'app', nombre: 'App: servidor de producción', url: 'https://althiaedu.com/api/health', json: (j) => j?.status === 'ok' },
     { id: 'entrada', nombre: 'App: pantalla de entrada', url: 'https://althiaedu.com/app', contiene: '<div id="root"' },
-    { id: 'web-guion', nombre: 'althia-edu.com (redirige)', url: 'https://althia-edu.com/', contiene: 'Althia' }
+    { id: 'web-guion', nombre: 'althia-edu.com (redirige)', url: 'https://althia-edu.com/', contiene: 'Althia' },
+    ...REDIRECCIONES
   ];
   if (!/^https:\/\/[a-z0-9.-]+\/[^\s]*$/i.test(urlPanel)) return base;
   return [
@@ -32,13 +33,30 @@ export function sitiosDe(urlPanel = '') {
 
 export const MIN_REVISION_PARADA = 45;
 
+/**
+ * #P86 (dueño, 16-12-2026: «althiaedu.com y althia-edu.com deben funcionar perfectamente siempre»): cada dominio de
+ * la marca redirige a althiaedu.com CONSERVANDO la ruta. Se mira la redirección misma (sin seguirla): un código 3xx y
+ * el destino exacto. Si redirige a otro sitio o deja de redirigir, es una caída.
+ */
+export const CODIGOS_REDIRECCION = [301, 302, 307, 308];
+export const REDIRECCIONES = [
+  { id: 'web-www', nombre: 'www.althiaedu.com (redirige)', url: 'https://www.althiaedu.com/', redirige: 'https://althiaedu.com/' },
+  { id: 'web-guion-www', nombre: 'www.althia-edu.com (redirige)', url: 'https://www.althia-edu.com/', redirige: 'https://althiaedu.com/' },
+  { id: 'web-guion-ruta', nombre: 'althia-edu.com/en/ (redirige con la ruta)', url: 'https://althia-edu.com/en/', redirige: 'https://althiaedu.com/en/' }
+];
+
 
 export const INTENTOS = 3;
 export const ESPERA_MS = 20_000;
 export const TIEMPO_MAX_MS = 25_000;
 
 /** ¿La respuesta es buena? Devuelve null si sí, o el motivo en palabras. */
-export function juzgar(sitio, status, cuerpo) {
+export function juzgar(sitio, status, cuerpo, destino = null) {
+  if (sitio.redirige) {
+    if (!CODIGOS_REDIRECCION.includes(status)) return `respondió HTTP ${status} en vez de redirigir`;
+    if (destino !== sitio.redirige) return `redirige a otro sitio (${String(destino || 'ninguno').slice(0, 80)})`;
+    return null;
+  }
   if (status !== 200) return `respondió HTTP ${status}`;
   if (sitio.json) {
     let j = null;
@@ -64,10 +82,10 @@ export async function comprobar(sitio, fetchFn = fetch, esperaMs = ESPERA_MS, in
   for (let i = 1; i <= intentos; i++) {
     const t0 = Date.now();
     try {
-      const r = await fetchFn(sitio.url, { redirect: 'follow', headers: { 'User-Agent': 'althia-estado/1.0' }, signal: AbortSignal.timeout(tiempoMaxMs) });
+      const r = await fetchFn(sitio.url, { redirect: sitio.redirige ? 'manual' : 'follow', headers: { 'User-Agent': 'althia-estado/1.0' }, signal: AbortSignal.timeout(tiempoMaxMs) });
       const cuerpo = await r.text();
       const ms = Date.now() - t0;
-      const motivo = juzgar(sitio, r.status, cuerpo);
+      const motivo = juzgar(sitio, r.status, cuerpo, r.headers?.get?.('location') ?? null);
       if (!motivo) return { ok: true, ms, intentos: i, motivo: null };
       ultimo = { ok: false, ms, intentos: i, motivo };
     } catch (e) {
