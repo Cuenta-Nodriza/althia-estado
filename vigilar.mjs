@@ -12,8 +12,8 @@
  * de respuesta en `estado.json`, y el README con la tabla de estado.
  *
  * Además (#P28b): la revisión programada del panel (si lleva > 45 min sin pasar, el panel no
- * puede avisar de nada), la caducidad de los certificados TLS (una vez por hora; aviso a 14
- * días, urgente a 3) y, si el repositorio tiene el secreto NTFY_TEMA, el teléfono del dueño
+ * puede avisar de nada), la caducidad de los certificados TLS (una vez por hora; aviso a 21
+ * días, urgente a 7) y, si el repositorio tiene el secreto NTFY_TEMA, el teléfono del dueño
  * por ntfy: prioridad 5 al caer, 3 al volver. Desde #P32 ese aviso lo da el Worker de Cloudflare de
  * cada minuto; este solo llama al teléfono si ese está parado (o sin montar) y por los certificados.
  *
@@ -50,7 +50,8 @@ export const SITIOS = sitiosConVigilanteCf();
 
 /** Los certificados TLS que se vigilan: { clave, host, privado }. El host del panel nunca se muestra: su clave es «panel». */
 export function certificadosDe(urlPanel = URL_PANEL) {
-  const lista = [{ clave: 'althiaedu.com', host: 'althiaedu.com' }, { clave: 'althia-edu.com', host: 'althia-edu.com' }];
+  // #P86: los cuatro nombres de la marca (con y sin www), cada uno con su certificado.
+  const lista = ['althiaedu.com', 'www.althiaedu.com', 'althia-edu.com', 'www.althia-edu.com'].map((h) => ({ clave: h, host: h }));
   try {
     const host = new URL(urlPanel).hostname;
     if (host) lista.push({ clave: 'panel', host, privado: true });
@@ -58,8 +59,12 @@ export function certificadosDe(urlPanel = URL_PANEL) {
   return lista;
 }
 export const CERTIFICADOS = certificadosDe();
-export const DIAS_CERT_AVISO = 14;
-export const DIAS_CERT_URGENTE = 3;
+/*
+ * #P86 (22-12-2026, decisión 211): aviso a 21 días y urgente a 7. Google y Cloudflare renuevan solos cuando quedan
+ * unos 30 días: avisar a 30 sonaría cada dos meses sin motivo; a 21, si suena, es que la renovación no llegó.
+ */
+export const DIAS_CERT_AVISO = 21;
+export const DIAS_CERT_URGENTE = 7;
 export const MUESTRAS_MAX = 24 * 14; // una por hora, 14 días
 
 
@@ -82,7 +87,7 @@ export function caducidadCertificado(host, tiempoMs = 15_000) {
 
 /**
  * Qué hacer con un certificado. Puro. `previo`: { nivel: null | 'aviso' | 'urgente', issue }.
- * Abre issue al entrar en 14 días; avisa otra vez (urgente) al entrar en 3; cierra cuando se renueva.
+ * Abre issue al entrar en 21 días; avisa otra vez (urgente) al entrar en 7; cierra cuando se renueva.
  */
 export function transicionCertificado(previo, vence, ahoraMs) {
   const antes = previo || { nivel: null, issue: null, vence: null };
