@@ -78,7 +78,8 @@ export function caducidadCertificado(host, tiempoMs = 15_000) {
     const s = connect({ host, port: 443, servername: host, timeout: tiempoMs }, () => {
       const c = s.getPeerCertificate();
       s.end();
-      ok(c?.valid_to ? { vence: new Date(c.valid_to).toISOString(), motivo: null } : { vence: null, motivo: 'sin certificado' });
+      const emisor = typeof c?.issuer?.CN === 'string' ? c.issuer.CN.slice(0, 40) : null;
+      ok(c?.valid_to ? { vence: new Date(c.valid_to).toISOString(), emisor, motivo: null } : { vence: null, emisor, motivo: 'sin certificado' });
     });
     s.on('timeout', () => { s.destroy(); ok({ vence: null, motivo: 'no respondió' }); });
     s.on('error', (e) => ok({ vence: null, motivo: String(e?.code || e?.message || 'error').slice(0, 60) }));
@@ -100,6 +101,27 @@ export function transicionCertificado(previo, vence, ahoraMs) {
   return { estado: { ...antes, vence }, accion: null, dias };
 }
 
+/*
+ * #P70 paso 2 (24-12-2026): Chrome y Edge dejan de confiar en los certificados de emisores ECDSA P-256 de Google Trust
+ * Services (WE1, WE2…) desde el 15-03-2027. Si alguno de los dominios de la marca sigue con uno: aviso desde el
+ * 01-02-2027 y urgente desde el 03-03-2027, con el paso exacto. El panel no entra: su certificado lo gestiona Google.
+ */
+export const EMISOR_P256_GOOGLE = /^WE\d+$/;
+export const AVISO_EMISOR_DESDE = '2027-02-01';
+export const URGENTE_EMISOR_DESDE = '2027-03-03';
+export const PASO_EMISOR = 'Cloudflare → el dominio → SSL/TLS → Certificados perimetrales → Universal SSL → «Cambiar autoridad de certificación» (elige Let\'s Encrypt o la de Google con RSA).';
+/** Qué hacer con el emisor del certificado de un dominio. Puro. `previo`: { nivel, issue, emisor }. Sin emisor leído: nada. */
+export function transicionEmisor(previo, emisor, ahoraMs) {
+  const antes = previo || { nivel: null, issue: null, emisor: null };
+  if (!emisor) return { estado: antes, accion: null };
+  const dia = new Date(ahoraMs).toISOString().slice(0, 10);
+  const afectado = EMISOR_P256_GOOGLE.test(emisor);
+  const nivel = !afectado ? null : dia >= URGENTE_EMISOR_DESDE ? 'urgente' : dia >= AVISO_EMISOR_DESDE ? 'aviso' : null;
+  if (nivel && !antes.nivel) return { estado: { nivel, issue: null, emisor }, accion: 'abrir' };
+  if (nivel === 'urgente' && antes.nivel === 'aviso') return { estado: { ...antes, nivel, emisor }, accion: 'subir' };
+  if (!nivel && antes.nivel) return { estado: { nivel: null, issue: null, emisor }, accion: 'cerrar', issue: antes.issue };
+  return { estado: { ...antes, emisor }, accion: null };
+}
 
 async function alTelefono(prioridad, titulo, texto) {
   const tema = String(process.env.NTFY_TEMA || '').trim();
@@ -165,7 +187,7 @@ async function principal() {
     estado.certs ||= {};
     for (const { clave, host, privado } of CERTIFICADOS) {
       const nombre = privado ? 'el panel' : host; // la dirección del panel no se publica
-      const { vence, motivo } = await caducidadCertificado(host);
+      const { vence, emisor, motivo } = await caducidadCertificado(host);
       const t = transicionCertificado(estado.certs[clave], vence, Date.parse(ahora));
       if (t.accion === 'abrir' || t.accion === 'subir') {
         const urgente = t.estado.nivel === 'urgente';
@@ -182,6 +204,25 @@ async function principal() {
       }
       estado.certs[clave] = t.estado;
       if (!vence) console.log(`certificado ${clave}: ${motivo}`);
+      // #P70: el emisor (solo los dominios de la marca).
+      if (!privado) {
+        estado.emisores ||= {};
+        const e = transicionEmisor(estado.emisores[clave], emisor, Date.parse(ahora));
+        if (e.accion === 'abrir' || e.accion === 'subir') {
+          const urgente = e.estado.nivel === 'urgente';
+          const titulo = `${urgente ? '🔴' : '🟠'} Certificado de ${host}: emisor ${emisor}, que Chrome deja de aceptar el 15-03-2027`;
+          const cuerpo = `El certificado de **${host}** lo firma ${emisor} (ECDSA P-256 de Google). Chrome y Edge dejan de confiar en esos emisores el 15-03-2027 y la web saldría como no segura. Paso: ${PASO_EMISOR}`;
+          if (e.accion === 'abrir') e.estado.issue = (await github('/issues', 'POST', { title: titulo, body: cuerpo })).number;
+          else if (e.estado.issue) await github(`/issues/${e.estado.issue}/comments`, 'POST', { body: `${titulo}. ${cuerpo}` });
+          await alTelefono(urgente ? 5 : 4, `Althia: certificado de ${host}`, `Cambia el emisor antes del 15-03-2027 (${emisor}).`);
+          cambio = true;
+        } else if (e.accion === 'cerrar' && e.issue) {
+          await github(`/issues/${e.issue}/comments`, 'POST', { body: `🟢 Cambiado: ahora lo firma ${emisor}.` });
+          await github(`/issues/${e.issue}`, 'PATCH', { state: 'closed' });
+          cambio = true;
+        }
+        estado.emisores[clave] = e.estado;
+      }
     }
   }
   if (cambio || estado.ultimaMuestra !== hora) {
