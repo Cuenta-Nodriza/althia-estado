@@ -1,19 +1,19 @@
 # Estado de Althia
 
-Vigilancia externa cada 5 minutos (GitHub Actions). Hora de Santo Domingo. Última revisión: 2026-12-28 07:03.
+Vigilancia externa cada 5 minutos (GitHub Actions). Hora de Santo Domingo. Última revisión: 2026-12-28 08:03.
 
 | Servicio | Estado | Último tiempo de respuesta |
 |---|---|---|
-| Web (althiaedu.com) | 🟢 funciona | 175 ms |
-| App: servidor de producción | 🟢 funciona | 106 ms |
-| App: pantalla de entrada | 🟢 funciona | 114 ms |
-| althia-edu.com (redirige) | 🟢 funciona | 294 ms |
-| www.althiaedu.com (redirige) | 🟢 funciona | 96 ms |
-| www.althia-edu.com (redirige) | 🟢 funciona | 106 ms |
-| althia-edu.com/en/ (redirige con la ruta) | 🟢 funciona | 96 ms |
-| Panel del dueño | 🟢 funciona | 328 ms |
-| Revisión programada del panel | 🟢 funciona | 309 ms |
-| Vigilante de cada minuto (Cloudflare) | 🟢 funciona | 319 ms |
+| Web (althiaedu.com) | 🟢 funciona | 273 ms |
+| App: servidor de producción | 🟢 funciona | 203 ms |
+| App: pantalla de entrada | 🟢 funciona | 224 ms |
+| althia-edu.com (redirige) | 🟢 funciona | 333 ms |
+| www.althiaedu.com (redirige) | 🟢 funciona | 375 ms |
+| www.althia-edu.com (redirige) | 🟢 funciona | 262 ms |
+| althia-edu.com/en/ (redirige con la ruta) | 🟢 funciona | 302 ms |
+| Panel del dueño | 🟢 funciona | 486 ms |
+| Revisión programada del panel | 🟢 funciona | 483 ms |
+| Vigilante de cada minuto (Cloudflare) | 🟢 funciona | 455 ms |
 
 | Certificado | Vence | Estado |
 |---|---|---|
